@@ -10,7 +10,7 @@
 
 ## النشر على GitHub Pages
 1. أنشئ مستودعاً عاماً (Public) باسم `board-doctor`.
-2. ارفع الملفات: `index.html` و `board.js` و `sw.js` و `manifest.json` و `icon.png` و `icon-192.png` و `icon-512.png` و `README.md` و `LICENSE`.
+2. ارفع الملفات: `index.html` و `board.js` و `trees.js` و `sw.js` و `manifest.json` و `icon.png` و `icon-192.png` و `icon-512.png` و `README.md` و `LICENSE`.
 3. من Settings ثم Pages: اختر Deploy from a branch، ثم `main` و `/ (root)`.
 4. بعد دقائق يظهر الرابط: `https://USERNAME.github.io/board-doctor/`
 

@@ -88,6 +88,7 @@ input,textarea,select{background:var(--bg);border-radius:12px}button,.pick{borde
 <div class="panel" hidden>
 <section class="msg" style="white-space:normal;display:flex;flex-direction:column;gap:10px">
 <strong>🔧 التشخيص بدون إنترنت</strong>
+<label>ابحث عن جهاز<input id="dsearch" placeholder="مثال: شاشة، مقوي، غسالة"></label>
 <label>نوع الجهاز<select id="tree"></select></label>
 <p id="q"></p><p id="how" class="mute"></p>
 <label id="vl">القيمة المقاسة (اختياري)<input id="val" dir="auto"></label>
@@ -149,9 +150,11 @@ const rules=`أنت مرشد صيانة إلكترونيات لمهندس. أج�
 بعدها: حلل القياس وأعط الخطوة التالية فقط.`;
 const errs={400:'طلب غير صالح: تأكد من المفتاح وحجم الملفات.',403:'المفتاح لا يملك صلاحية، أو الخدمة غير متاحة في منطقتك.',404:'اسم النموذج غير صحيح أو أُوقف. جرّب نموذجاً آخر.',429:'انتهت الحصة المجانية حالياً. انتظر دقيقة، أو حتى الغد.',503:'الخدمة مزدحمة، حاول لاحقاً.'};
 async function stream(messages,onText){
- const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent($('model').value.trim())+':streamGenerateContent?alt=sse';
- const res=await fetch(url,{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-goog-api-key':$('key').value.trim()},
-  body:JSON.stringify({systemInstruction:{parts:[{text:rules}]},contents:messages})});
+ const models=[...new Set([$('model').value.trim(),'gemini-3.6-flash','gemini-3.5-flash-lite'])];let res;
+ for(const m of models){
+  res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':streamGenerateContent?alt=sse',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-goog-api-key':$('key').value.trim()},
+   body:JSON.stringify({systemInstruction:{parts:[{text:rules}]},contents:messages})});
+  if(![429,500,503].includes(res.status)){if(m!==models[0]&&res.ok)note('النموذج الأساسي مزدحم، استُخدم '+m);break}}
  if(!res.ok){const j=await res.json().catch(()=>null);throw new Error(errs[res.status]||j?.error?.message||('خطأ '+res.status))}
  const reader=res.body.getReader(),dec=new TextDecoder();let buf='',text='',stop='';
  for(;;){const{done,value}=await reader.read();if(done)break;
@@ -181,6 +184,7 @@ $('send').onclick=async()=>{const t=$('reply').value.trim();if(!t)return;if(awai
 $('stop').onclick=()=>ctl&&ctl.abort();
 $('reset').onclick=()=>{gen++;ctl&&ctl.abort();files=[];sch=[];turns=[];thumbs();$('thread').textContent='';$('dev').value=$('sym').value=$('reply').value='';follow(false);note('');$('go').disabled=busy};
 </script>
+<script src="trees.js"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
@@ -206,10 +210,17 @@ short:['افصل الكهرباء. هل يوجد قصر على الدخل أو �
 rails:['هل كل خطوط التغذية صحيحة (مثل 3.3V و1.8V وخط النواة)؟','قس على ملف كل منظم.',[[Y,'boot'],[N,'النتيجة: افحص منظم الخط المفقود: دخله وEnable والملف والمكثفات.']]],
 boot:['هل تظهر رسائل إقلاع على UART؟','محوّل USB-TTL بمستوى 3.3V، وصل GND وTX وRX فقط.',[[Y,'النتيجة: العتاد الأساسي يعمل. اقرأ السجل: خطأ فلاش أو برنامج تالف أو منفذ شبكة.'],[N,'النتيجة: افحص الكرستال وReset وشريحة الفلاش، ثم المعالج.']]]}}
 };
+const cats={ups:'الطاقة',smps:'الطاقة',rtr:'الاتصالات'};
+for(const d of window.EXTRA_TREES||[]){const n={};d.steps.forEach((x,i)=>n[i]=[x[0],x[1],[[Y,i+1<d.steps.length?String(i+1):'النتيجة: '+d.end],[N,'النتيجة: '+x[2]]]]);
+ T[d.id]={name:d.name,start:'0',n};cats[d.id]=d.cat}
 let id='ups',path=[];
 const store=()=>{try{localStorage.setItem('bd_path',JSON.stringify({id,path}))}catch{}};
 try{const x=JSON.parse(localStorage.getItem('bd_path'));if(x&&T[x.id]){id=x.id;path=x.path}}catch{}
-for(const k in T){const o=new Option(T[k].name,k);$('tree').add(o)}
+function fill(){const q=$('dsearch').value.trim().toLowerCase(),groups={};$('tree').textContent='';
+ for(const k in T){if(q&&!(T[k].name+' '+cats[k]).toLowerCase().includes(q))continue;
+  if(!groups[cats[k]]){const g=document.createElement('optgroup');g.label=cats[k];groups[cats[k]]=g;$('tree').append(g)}
+  groups[cats[k]].append(new Option(T[k].name,k))}}
+fill();$('dsearch').oninput=()=>{fill();const o=$('tree').options[0];if(o){if([...$('tree').options].some(x=>x.value===id))$('tree').value=id;else{id=o.value;path=[];store();draw()}}};
 function draw(){
  const t=T[id];$('tree').value=id;
  const cur=path.length?path[path.length-1].next:t.start,node=t.n[cur];
